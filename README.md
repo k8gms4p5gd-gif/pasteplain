@@ -43,6 +43,8 @@ The input lives in [examples/ai_reply.txt](examples/ai_reply.txt) and the cleane
 | Joiners | ZWNJ `U+200C` and ZWJ `U+200D` | removed, kept with `--keep-joiners` |
 | Bidi and control | directional marks `U+061C` `U+200E` `U+200F`, embeddings, overrides and isolates `U+202A`-`U+202E` and `U+2066`-`U+2069`, C0 controls, DEL `U+007F` | removed, with a warning |
 | Ellipsis | `U+2026` | `...` |
+| Forms | Full-width ASCII `U+FF01`-`U+FF5E` | ASCII equivalents (`Ａ` → `A`, `１` → `1`) |
+| Forms | Latin ligatures `U+FB00`-`U+FB06` | `ff`, `fi`, `fl`, `ffi`, `ffl`, `st`, `st` |
 
 Everything not listed above is left untouched: tabs, newlines, CRLF, accented letters, CJK text and plain ASCII punctuation stay as they are.
 

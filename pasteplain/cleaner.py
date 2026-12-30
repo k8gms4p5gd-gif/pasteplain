@@ -20,6 +20,7 @@ CATEGORY_ORDER: Tuple[str, ...] = (
     "bidi",
     "ellipsis",
     "control",
+    "forms",
 )
 
 # Characters that rich text editors and chat UIs like to swap in.
@@ -112,6 +113,18 @@ BIDI_CHARS: Tuple[str, ...] = (
 
 ELLIPSIS_CHAR = "\u2026"
 
+# Full-width ASCII characters and Latin ligatures.
+_FORM_MAP: Dict[str, str] = {
+    **{chr(code): chr(code - 0xFEE0) for code in range(0xFF01, 0xFF5F)},
+    "\ufb00": "ff",
+    "\ufb01": "fi",
+    "\ufb02": "fl",
+    "\ufb03": "ffi",
+    "\ufb04": "ffl",
+    "\ufb05": "st",
+    "\ufb06": "st",
+}
+
 # C0 controls other than tab, line feed and carriage return, plus DEL.
 CONTROL_CHARS: Tuple[str, ...] = tuple(
     chr(code)
@@ -186,6 +199,8 @@ def _replacement_map(em_dash: str, keep_joiners: bool) -> Dict[str, Tuple[str, s
     table[ELLIPSIS_CHAR] = ("...", "ellipsis")
     for ch in CONTROL_CHARS:
         table[ch] = ("", "control")
+    for ch, replacement in _FORM_MAP.items():
+        table[ch] = (replacement, "forms")
     _MAP_CACHE[key] = table
     return table
 
