@@ -17,6 +17,39 @@ def run_cli(args, stdin_bytes=b""):
 
 
 class StdinTests(unittest.TestCase):
+    def test_utf8_with_emoji_joiner_is_preserved(self):
+        data = "café 東京 🌱 👩\u200d💻".encode("utf-8")
+        self.assertEqual(run_cli(["--keep-joiners"], data), (0, data, ""))
+
+    def test_check_keep_joiners(self):
+        data = "a\u200cb\u200dc".encode("utf-8")
+        self.assertEqual(
+            run_cli(["--check", "--keep-joiners"], data),
+            (0, b"standard input: clean\n", ""),
+        )
+
+    def test_check_does_not_repeat_report(self):
+        self.assertEqual(
+            run_cli(["--check", "--report"], "a\u2014b".encode("utf-8")),
+            (1, b"standard input: 1 fix (dashes 1)\n", ""),
+        )
+
+    def test_json_and_report_use_separate_streams(self):
+        code, out, err = run_cli(["--json", "--report"], "a\u2014b".encode("utf-8"))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["text"], "a--b")
+        self.assertEqual(err, "pasteplain: 1 fix (dashes 1)\n")
+
+    def test_published_report_example(self):
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        code, out, err = run_cli(["--report"], (examples / "ai_reply.txt").read_bytes())
+        self.assertEqual(code, 0)
+        self.assertEqual(out, (examples / "ai_reply.clean.txt").read_bytes())
+        self.assertEqual(
+            err,
+            "pasteplain: 15 fixes (quotes 6, dashes 6, spaces 1, invisible 1, ellipsis 1)\n",
+        )
+
     def test_stdin_cleaned_text(self):
         code, out, err = run_cli([], "say \u201chi\u201d\r\n".encode("utf-8"))
         self.assertEqual(code, 0)
@@ -121,6 +154,32 @@ class FileTests(unittest.TestCase):
         self.dirty.write_bytes("It\u2019s fine\u2026\n".encode("utf-8"))
         self.clean = self.dir / "clean.txt"
         self.clean.write_bytes(b"plain, with CRLF\r\nand \xc3\xa9 accent\r\n")
+
+    def test_in_place_without_final_newline(self):
+        self.dirty.write_bytes("end\u2026".encode("utf-8"))
+        self.assertEqual(run_cli(["--in-place", str(self.dirty)]), (0, b"", ""))
+        self.assertEqual(self.dirty.read_bytes(), b"end...")
+
+    def test_json_combines_files_in_argument_order(self):
+        code, out, err = run_cli(["--json", str(self.dirty), str(self.clean)])
+        self.assertEqual((code, err), (0, ""))
+        data = json.loads(out)
+        self.assertEqual(data["text"], "It's fine...\n" + self.clean.read_bytes().decode("utf-8"))
+        self.assertEqual(data["counts"], {"quotes": 1, "ellipsis": 1})
+
+    def test_check_stdin_between_files(self):
+        code, out, err = run_cli(
+            ["--check", str(self.clean), "-", str(self.dirty)], "a\u2014b".encode("utf-8")
+        )
+        self.assertEqual((code, err), (1, ""))
+        self.assertEqual(
+            out.decode("utf-8").splitlines(),
+            [
+                f"{self.clean}: clean",
+                "standard input: 1 fix (dashes 1)",
+                f"{self.dirty}: 2 fixes (quotes 1, ellipsis 1)",
+            ],
+        )
 
     def test_multiple_files_to_stdout(self):
         code, out, err = run_cli(

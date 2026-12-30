@@ -98,6 +98,11 @@ Options:
 | `--keep-joiners` | Keep ZWNJ and ZWJ, which some writing systems and emoji sequences need. |
 | `--em-dash single` | Turn em dash and horizontal bar into `-` instead of `--`. |
 
+Inputs are read in argument order. Use `-` to read standard input between
+files. Normal mode (including `--json`) combines them without adding separators.
+`--check` reports each input separately and ignores `--report`. With
+`--json --report` in normal mode, JSON goes to stdout and the summary to stderr.
+
 Exit codes: `0` when the input is clean or was cleaned, `1` when `--check` finds changes, `2` for usage or input errors.
 
 ## In pre-commit and CI

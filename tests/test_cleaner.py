@@ -5,6 +5,22 @@ from pasteplain.cleaner import BIDI_CHARS, INVISIBLE_CHARS, JOINER_CHARS, SPACE_
 
 
 class CleanTextTests(unittest.TestCase):
+    def test_hidden_counts_controls_without_bidi(self):
+        result = clean_text("a\x01b\x02")
+        self.assertEqual(result.hidden, 2)
+        self.assertTrue(result.dangerous)
+        self.assertEqual(result.text, "ab")
+
+    def test_original_length_counts_characters_before_cleaning(self):
+        result = clean_text("é中🌱\u2026")
+        self.assertEqual(result.original_length, 4)
+        self.assertEqual(result.text, "é中🌱...")
+
+    def test_keep_joiners_with_single_dash(self):
+        result = clean_text("a\u200cb\u2014c\u200dd", keep_joiners=True, em_dash="single")
+        self.assertEqual(result.text, "a\u200cb-c\u200dd")
+        self.assertEqual(dict(result.counts), {"dashes": 1})
+
     def test_plain_ascii_is_untouched(self):
         text = "plain ASCII, tabs\tand\nnew\r\nlines stay.\n"
         result = clean_text(text)
