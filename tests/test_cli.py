@@ -240,6 +240,46 @@ class FileTests(unittest.TestCase):
             err, f"pasteplain: error: {missing}: no such file\n"
         )
 
+    def test_recursive_check_and_rewrite(self):
+        root = self.dir / "docs"
+        root.mkdir()
+        nested = root / "a" / "notes.md"
+        nested.parent.mkdir()
+        nested.write_bytes("a\u2014b\r\n".encode())
+        clean = root / "z.txt"
+        clean.write_bytes(b"clean\r\n")
+        stamp = clean.stat().st_mtime_ns
+        for name in (".git", ".hidden", "node_modules", "__pycache__"):
+            folder = root / name
+            folder.mkdir()
+            (folder / "skip").write_bytes(nested.read_bytes())
+        binary = root / "binary"
+        binary.write_bytes(b"\xff")
+        (root / "nul").write_bytes(b"\0abc")
+        code, out, err = run_cli(["--check", "--json", str(root)])
+        self.assertEqual((code, err), (1, ""))
+        self.assertEqual([f["path"] for f in json.loads(out)["files"]],
+                         [str(nested), str(clean)])
+        self.assertEqual(run_cli(["--check", str(binary)])[0], 2)
+        self.assertEqual(run_cli(["--in-place", str(root)]), (0, b"", ""))
+        self.assertEqual(nested.read_bytes(), b"a--b\r\n")
+        self.assertEqual(clean.stat().st_mtime_ns, stamp)
+        self.assertEqual(binary.read_bytes(), b"\xff")
+        self.assertEqual(run_cli(["--check", str(root), "-"], b"ok")[0], 0)
+
+    def test_scan_skips_symlinks(self):
+        target = self.dir / "target"
+        target.write_text("a\u2014b", encoding="utf-8")
+        folder = self.dir / "scan"
+        folder.mkdir()
+        try:
+            (folder / "link").symlink_to(target)
+            (folder / "loop").symlink_to(self.dir, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        self.assertEqual(run_cli(["--in-place", str(folder)])[0], 0)
+        self.assertEqual(target.read_text(encoding="utf-8"), "a\u2014b")
+
     def test_directory_as_file(self):
         code, _, err = run_cli([str(self.dir)])
         self.assertEqual(code, 2)

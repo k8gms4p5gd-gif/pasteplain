@@ -98,6 +98,12 @@ Options:
 | `--keep-joiners` | Keep ZWNJ and ZWJ, which some writing systems and emoji sequences need. |
 | `--em-dash single` | Turn em dash and horizontal bar into `-` instead of `--`. |
 
+Pass a directory to `pasteplain --check docs/` or `pasteplain --in-place docs/`
+to process regular files recursively in sorted path order. Scans skip hidden
+directories, `node_modules`, `__pycache__`, symlinks inside the tree, and files
+with NUL bytes or invalid UTF-8. An explicit non-UTF-8 file still exits with
+code 2. In-place mode writes only changed files. Check first to preview edits.
+
 Exit codes: `0` when the input is clean or was cleaned, `1` when `--check` finds changes, `2` for usage or input errors.
 
 ## In pre-commit and CI
